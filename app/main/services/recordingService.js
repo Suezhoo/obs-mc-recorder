@@ -1,6 +1,8 @@
 const fs = require("fs");
+const path = require("path");
 const OBSWebSocket = require("obs-websocket-js").default;
 const { loadConfig } = require("./configService");
+const { getLatestIGTLabel } = require("./timerService");
 
 const obs = new OBSWebSocket();
 
@@ -11,6 +13,7 @@ let currentStatus = "Idle";
 let watcherPath = null;
 let watcherHandler = null;
 let lastState = "";
+let recordingStartedAt = null;
 
 function setStatus(status) {
   currentStatus = status;
@@ -22,6 +25,41 @@ function getRecordingStatus() {
     status: currentStatus,
     isRecording,
   };
+}
+
+function formatDuration(ms) {
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+
+  return `${minutes}m${String(seconds).padStart(2, "0")}s`;
+}
+
+function getUniqueFilePath(dir, baseName, ext) {
+  let candidatePath = path.join(dir, `${baseName}${ext}`);
+  let counter = 1;
+
+  while (fs.existsSync(candidatePath)) {
+    candidatePath = path.join(dir, `${baseName}_${counter}${ext}`);
+    counter += 1;
+  }
+
+  return candidatePath;
+}
+
+function renameRecordingFile(oldPath, durationMs) {
+  if (!oldPath || !fs.existsSync(oldPath)) {
+    return null;
+  }
+
+  const dir = path.dirname(oldPath);
+  const ext = path.extname(oldPath);
+  const durationLabel = formatDuration(durationMs);
+  const baseName = `mc_${durationLabel}`;
+  const newPath = getUniqueFilePath(dir, baseName, ext);
+
+  fs.renameSync(oldPath, newPath);
+  return newPath;
 }
 
 async function connectObs() {
@@ -68,11 +106,60 @@ function registerObsEvents() {
     try {
       if (data.outputState === "OBS_WEBSOCKET_OUTPUT_STARTED") {
         isRecording = true;
+        recordingStartedAt = Date.now();
         setStatus("Recording");
       }
 
       if (data.outputState === "OBS_WEBSOCKET_OUTPUT_STOPPED") {
+        console.log("STOP EVENT DATA: ", data);
+        console.log("outputPath: ", data.outputPath);
         isRecording = false;
+
+        let finishedFilePath = null;
+
+        try {
+          const oldPath = data.outputPath;
+
+          const durationMs = recordingStartedAt
+            ? Date.now() - recordingStartedAt
+            : 0;
+
+          const renamedPath = renameRecordingFile(oldPath, durationMs);
+
+          if (renamedPath) {
+            finishedFilePath = renamedPath;
+            console.log(`Renamed (approx): ${path.basename(renamedPath)}`);
+          }
+        } catch (error) {
+          console.error(`Rename failed: ${error.message}`);
+        } finally {
+          recordingStartedAt = null;
+        }
+
+        setTimeout(() => {
+          try {
+            if (!finishedFilePath) return;
+            if (!fs.existsSync(finishedFilePath)) return;
+
+            const { speedrunigtRecordsPath } = loadConfig();
+            const igtLabel = getLatestIGTLabel(speedrunigtRecordsPath);
+
+            if (!igtLabel) return;
+
+            const dir = path.dirname(finishedFilePath);
+            const ext = path.extname(finishedFilePath);
+            const newPath = getUniqueFilePath(dir, `mc_${igtLabel}`, ext);
+
+            if (newPath !== finishedFilePath) {
+              fs.renameSync(finishedFilePath, newPath);
+              console.log(
+                `Updated filename using IGT: ${path.basename(newPath)}`,
+              );
+            }
+          } catch (e) {
+            console.error("IGT rename failed:", e.message);
+          }
+        }, 2000);
 
         if (startNewOnStop) {
           startNewOnStop = false;
@@ -180,6 +267,7 @@ async function startRecordingService() {
     isRecording = false;
     startNewOnStop = false;
     lastState = "";
+    recordingStartedAt = null;
 
     startWatching();
 
@@ -192,6 +280,7 @@ async function startRecordingService() {
     isRunning = false;
     isRecording = false;
     startNewOnStop = false;
+    recordingStartedAt = null;
     stopWatching();
     await disconnectObs();
     setStatus(`Start failed: ${error.message}`);
@@ -227,6 +316,7 @@ async function stopRecordingService() {
     await disconnectObs();
 
     isRunning = false;
+    recordingStartedAt = null;
     setStatus("Stopped");
 
     return {
@@ -236,6 +326,7 @@ async function stopRecordingService() {
     };
   } catch (error) {
     isRunning = false;
+    recordingStartedAt = null;
     setStatus(`Stop failed: ${error.message}`);
 
     return {
