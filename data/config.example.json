@@ -1,0 +1,7 @@
+{
+  "obsUrl": "ws://localhost:4455",
+  "obsPassword": "",
+  "statePath": "",
+  "pollIntervalMs": 100,
+  "watchIntervalMs": 200
+}

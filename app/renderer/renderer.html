@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OBS Sync</title>
+    <link rel="stylesheet" href="./styles/styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <aside class="sidebar">
+        <h1>OBS Sync</h1>
+        <button class="tab-button active" data-tab="settings">Settings</button>
+        <button class="tab-button" data-tab="recording">Recording</button>
+      </aside>
+
+      <main class="content">
+        <section id="settings" class="tab-content active">
+          <h2>Settings</h2>
+
+          <div class="card">
+            <label for="obsUrl">OBS WebSocket URL</label>
+            <input
+              id="obsUrl"
+              type="text"
+              placeholder="ws://192.168.1.11:4455"
+            />
+
+            <label for="obsPassword">OBS Password</label>
+            <input
+              id="obsPassword"
+              type="password"
+              placeholder="Enter OBS password"
+            />
+
+            <label for="statePath">State File Path</label>
+            <input
+              id="statePath"
+              type="text"
+              placeholder="C:/.../wpstateout.txt"
+            />
+
+            <label for="pollIntervalMs">OBS Poll Interval (ms)</label>
+            <input id="pollIntervalMs" type="number" min="1" />
+
+            <label for="watchIntervalMs">Watch Interval (ms)</label>
+            <input id="watchIntervalMs" type="number" min="1" />
+
+            <div class="button-row">
+              <button id="saveSettingsBtn">Save Settings</button>
+              <button id="testConnectionBtn" class="secondary">
+                Test Connection
+              </button>
+            </div>
+
+            <div id="settingsStatus" class="status"></div>
+          </div>
+        </section>
+
+        <section id="recording" class="tab-content">
+          <h2>Recording</h2>
+
+          <div class="card">
+            <p>
+              <strong>Current Status:</strong>
+              <span id="recordingStatusText">Loading...</span>
+            </p>
+
+            <div class="button-row">
+              <button id="startRecordingBtn">Start</button>
+              <button id="stopRecordingBtn" class="secondary">Stop</button>
+            </div>
+
+            <div id="recordingMessage" class="status"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script src="./js/api.js"></script>
+    <script src="./js/tabs.js"></script>
+    <script src="./js/views/settingsView.js"></script>
+    <script src="./js/views/recordingView.js"></script>
+    <script src="./js/renderer.js"></script>
+  </body>
+</html>

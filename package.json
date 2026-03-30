@@ -1,0 +1,12 @@
+{
+  "name": "obs-recorder-app",
+  "version": "1.0.0",
+  "main": "app/main/main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "dependencies": {
+    "electron": "^37.0.0",
+    "obs-websocket-js": "^5.0.6"
+  }
+}
